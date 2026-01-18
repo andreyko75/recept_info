@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍳 Мультимодальный кулинарный ассистент</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+        .upload-area {
+            transition: all 0.3s ease;
+        }
+        .upload-area.dragover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">🍳 Мультимодальный кулинарный ассистент</h1>
+            <p class="text-gray-600">Загрузите изображение блюда или аудиофайл с описанием, и получите рецепт с профессиональным изображением</p>
+        </header>
+
+        <!-- Upload Form -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <form id="uploadForm" enctype="multipart/form-data">
+                <div id="uploadArea" class="upload-area border-2 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer hover:border-gray-400">
+                    <input type="file" id="fileInput" name="file" accept="image/*,audio/*" class="hidden" required>
+                    <div class="space-y-4">
+                        <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
+                            <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <div>
+                            <p class="text-lg font-medium text-gray-700">Нажмите для выбора файла или перетащите сюда</p>
+                            <p class="text-sm text-gray-500 mt-2" id="fileName"></p>
+                        </div>
+                        <div class="text-xs text-gray-400">
+                            <p><strong>Изображения:</strong> JPG, PNG, WEBP, GIF, BMP, TIFF</p>
+                            <p><strong>Аудио:</strong> MP3, WAV, M4A, OGG, FLAC, WEBM (до 25 MB)</p>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" id="submitBtn" class="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-6 rounded-lg transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed">
+                    Обработать
+                </button>
+            </form>
+        </div>
+
+        <!-- Progress Section -->
+        <div id="progressSection" class="hidden bg-white rounded-lg shadow-md p-6 mb-6">
+            <div class="mb-4">
+                <div class="flex justify-between text-sm text-gray-600 mb-2">
+                    <span id="progressMessage">Обработка...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                    <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="errorAlert" class="hidden bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 mb-6">
+            <p id="errorMessage"></p>
+        </div>
+
+        <!-- Result Section -->
+        <div id="resultSection" class="hidden"></div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const uploadForm = document.getElementById('uploadForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const progressSection = document.getElementById('progressSection');
+        const progressBar = document.getElementById('progressBar');
+        const progressMessage = document.getElementById('progressMessage');
+        const progressPercent = document.getElementById('progressPercent');
+        const errorAlert = document.getElementById('errorAlert');
+        const errorMessage = document.getElementById('errorMessage');
+        const resultSection = document.getElementById('resultSection');
+
+        let currentTaskId = null;
+        let pollInterval = null;
+
+        // Drag and drop
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                updateFileName();
+            }
+        });
+
+        fileInput.addEventListener('change', updateFileName);
+
+        function updateFileName() {
+            if (fileInput.files.length > 0) {
+                fileName.textContent = fileInput.files[0].name;
+            } else {
+                fileName.textContent = '';
+            }
+        }
+
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Загрузка...';
+            errorAlert.classList.add('hidden');
+            resultSection.classList.add('hidden');
+
+            try {
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Ошибка загрузки файла');
+                }
+
+                const data = await response.json();
+                currentTaskId = data.task_id;
+                
+                progressSection.classList.remove('hidden');
+                startPolling();
+            } catch (error) {
+                showError(error.message);
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Обработать';
+            }
+        });
+
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            
+            pollInterval = setInterval(async () => {
+                try {
+                    const response = await fetch(`/status/${currentTaskId}`);
+                    const data = await response.json();
+
+                    progressBar.style.width = `${data.progress}%`;
+                    progressPercent.textContent = `${data.progress}%`;
+                    progressMessage.textContent = data.message;
+
+                    if (data.status === 'done') {
+                        clearInterval(pollInterval);
+                        progressSection.classList.add('hidden');
+                        showResult(data.result);
+                    } else if (data.status === 'error') {
+                        clearInterval(pollInterval);
+                        progressSection.classList.add('hidden');
+                        showError(data.error || 'Произошла ошибка при обработке');
+                    }
+                } catch (error) {
+                    clearInterval(pollInterval);
+                    showError('Ошибка при проверке статуса');
+                }
+            }, 1500);
+        }
+
+        function showResult(result) {
+            const recipe = result.recipe_data;
+            
+            resultSection.innerHTML = `
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6">${recipe.name || 'Блюдо'}</h2>
+                    
+                    <div class="grid md:grid-cols-2 gap-6 mb-6">
+                        <!-- Recipe Info -->
+                        <div>
+                            ${recipe.cuisine ? `<p class="text-gray-600 mb-2"><strong>Кухня:</strong> ${recipe.cuisine}</p>` : ''}
+                            ${recipe.category ? `<p class="text-gray-600 mb-4"><strong>Категория:</strong> ${recipe.category}</p>` : ''}
+                            
+                            ${recipe.ingredients && recipe.ingredients.length > 0 ? `
+                                <h3 class="text-lg font-semibold text-gray-800 mb-2">Ингредиенты:</h3>
+                                <ul class="list-disc list-inside text-gray-700 mb-4 space-y-1">
+                                    ${recipe.ingredients.map(ing => `<li>${ing}</li>`).join('')}
+                                </ul>
+                            ` : ''}
+                            
+                            ${recipe.technology ? `
+                                <h3 class="text-lg font-semibold text-gray-800 mb-2">Технология приготовления:</h3>
+                                <div class="text-gray-700 whitespace-pre-line mb-4">${recipe.technology}</div>
+                            ` : ''}
+                            
+                            ${recipe.description ? `
+                                <h3 class="text-lg font-semibold text-gray-800 mb-2">Описание:</h3>
+                                <div class="text-gray-700 whitespace-pre-line">${recipe.description}</div>
+                            ` : ''}
+                        </div>
+                        
+                        <!-- Image -->
+                        <div>
+                            <img src="${result.image_url}" alt="${recipe.name}" class="w-full rounded-lg shadow-md mb-4">
+                            <div class="flex gap-2">
+                                <a href="${result.text_url}" download class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-center py-2 px-4 rounded-lg transition-colors">
+                                    📄 Скачать рецепт
+                                </a>
+                                <a href="${result.image_url}" download class="flex-1 bg-green-600 hover:bg-green-700 text-white text-center py-2 px-4 rounded-lg transition-colors">
+                                    🖼️ Скачать изображение
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            resultSection.classList.remove('hidden');
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Обработать';
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorAlert.classList.remove('hidden');
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Обработать';
+        }
+    </script>
+</body>
+</html>
