@@ -20,6 +20,8 @@ def transcribe_audio(audio_file_path: str) -> str:
         str: Транскрибированный текст
     """
     api_key = os.getenv("OPENAI_API_KEY")
+    whisper_model = os.getenv("WHISPER_MODEL", "whisper-1")
+    
     if not api_key:
         raise ValueError("OPENAI_API_KEY не найден в переменных окружения")
     
@@ -49,7 +51,7 @@ def transcribe_audio(audio_file_path: str) -> str:
         
         # Передаем файл в API
         transcript = client.audio.transcriptions.create(
-            model="whisper-1",
+            model=whisper_model,
             file=audio_buffer,
             language="ru"  # Поддержка русского языка
         )

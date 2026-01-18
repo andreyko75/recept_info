@@ -10,7 +10,7 @@ load_dotenv()
 
 def generate_dish_image(prompt: str, output_dir: str, dish_name: str) -> str:
     """
-    Генерирует изображение блюда с помощью DALL-E 2
+    Генерирует изображение блюда с помощью DALL-E
     
     Args:
         prompt: Промпт для генерации изображения
@@ -21,16 +21,18 @@ def generate_dish_image(prompt: str, output_dir: str, dish_name: str) -> str:
         str: Путь к сохраненному изображению
     """
     api_key = os.getenv("OPENAI_API_KEY")
+    dalle_model = os.getenv("DALLE_MODEL", "dall-e-2")
+    
     if not api_key:
         raise ValueError("OPENAI_API_KEY не найден в переменных окружения")
     
     client = OpenAI(api_key=api_key)
     
-    print("🎨 Генерация изображения блюда с помощью DALL-E 2...")
+    print(f"🎨 Генерация изображения блюда с помощью {dalle_model.upper()}...")
     
     try:
         response = client.images.generate(
-            model="dall-e-2",
+            model=dalle_model,
             prompt=prompt,
             size="1024x1024",
             n=1,

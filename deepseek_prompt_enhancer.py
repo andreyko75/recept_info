@@ -18,6 +18,9 @@ def enhance_prompt_for_image_generation(recipe_data: dict) -> str:
         str: Улучшенный промпт для генерации изображения
     """
     api_key = os.getenv("DEEPSEEK_API_KEY")
+    deepseek_model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+    dalle_model = os.getenv("DALLE_MODEL", "dall-e-2")
+    
     if not api_key:
         raise ValueError("DEEPSEEK_API_KEY не найден в переменных окружения")
     
@@ -29,9 +32,9 @@ def enhance_prompt_for_image_generation(recipe_data: dict) -> str:
 Основные ингредиенты: {', '.join(recipe_data.get('ingredients', [])[:5])}
 """
     
-    enhancement_prompt = f"""Создай оптимизированный промпт на английском языке для генерации изображения блюда с помощью DALL-E 2.
+    enhancement_prompt = f"""Создай оптимизированный промпт на английском языке для генерации изображения блюда с помощью {dalle_model.upper()}.
 
-ВАЖНО: Промпт должен быть оптимизирован специально для DALL-E 2:
+ВАЖНО: Промпт должен быть оптимизирован специально для {dalle_model.upper()}:
 - DALL-E 2 лучше работает с короткими, конкретными описаниями (до 1000 символов)
 - Избегай слишком сложных или абстрактных описаний
 - Фокусируйся на ключевых визуальных элементах
@@ -58,11 +61,11 @@ def enhance_prompt_for_image_generation(recipe_data: dict) -> str:
     }
     
     data = {
-        "model": "deepseek-chat",
+        "model": deepseek_model,
         "messages": [
             {
                 "role": "system",
-                "content": "Ты эксперт по созданию промптов для DALL-E 2 в стиле профессиональной food photography. Твоя задача - создавать краткие, конкретные и эффективные промпты с обязательным включением технических деталей: освещение (natural window light / soft diffused studio light), глубина резкости (shallow depth of field), объектив (50mm lens look / f/1.8 look), детали (steam, texture, garnish), композиция (clean background, rule of thirds), качество (realistic, no text, no watermark). DALL-E 2 лучше работает с простыми, понятными описаниями, но технические детали критически важны для качества результата."
+                "content": f"Ты эксперт по созданию промптов для {dalle_model.upper()} в стиле профессиональной food photography. Твоя задача - создавать краткие, конкретные и эффективные промпты с обязательным включением технических деталей: освещение (natural window light / soft diffused studio light), глубина резкости (shallow depth of field), объектив (50mm lens look / f/1.8 look), детали (steam, texture, garnish), композиция (clean background, rule of thirds), качество (realistic, no text, no watermark). {dalle_model.upper()} лучше работает с простыми, понятными описаниями, но технические детали критически важны для качества результата."
             },
             {
                 "role": "user",
@@ -84,9 +87,9 @@ def enhance_prompt_for_image_generation(recipe_data: dict) -> str:
         return enhanced_prompt
     except requests.exceptions.RequestException as e:
         print(f"⚠ Ошибка при обращении к DeepSeek API: {e}")
-        print("Используется базовый промпт для DALL-E 2")
-        # Возвращаем базовый промпт на английском, оптимизированный для DALL-E 2 с конкретными техническими деталями
-        return f"Professional food photography of {recipe_data.get('name', 'dish')}, {recipe_data.get('cuisine', '')} cuisine, soft diffused studio light, shallow depth of field, 50mm lens look, steam texture garnish, clean background composition rule of thirds, realistic, no text, no watermark"
+        print(f"Используется базовый промпт для {dalle_model.upper()}")
+        # Возвращаем базовый промпт на английском, оптимизированный с конкретными техническими деталями
+        return enhance_prompt_fallback(recipe_data)
 
 
 def enhance_prompt_fallback(recipe_data: dict) -> str:
